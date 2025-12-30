@@ -1,0 +1,109 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222.2 84% 4.9%;
+  }
+
+  .dark {
+    --background: 222.2 84% 4.9%;
+    --foreground: 210 40% 98%;
+  }
+
+  * {
+    @apply border-gray-200;
+  }
+  
+  body {
+    @apply bg-dark-50 text-dark-900;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+@layer components {
+  /* Marvel Rivals inspired components */
+  .comic-card {
+    @apply relative overflow-hidden rounded-lg bg-gradient-to-br from-dark-100 to-dark-200;
+    @apply border border-dark-300 transition-all duration-300;
+    @apply hover:scale-105 hover:shadow-2xl hover:shadow-neon-cyan/20;
+    transform-style: preserve-3d;
+  }
+
+  .comic-card:hover {
+    @apply border-neon-cyan/50;
+    box-shadow: 
+      0 0 20px rgba(0, 255, 255, 0.3),
+      0 10px 40px rgba(0, 0, 0, 0.3);
+  }
+
+  .neon-glow {
+    @apply relative;
+  }
+
+  .neon-glow::before {
+    content: '';
+    @apply absolute inset-0 rounded-lg opacity-0 transition-opacity duration-300;
+    background: linear-gradient(45deg, 
+      theme(colors.neon.cyan), 
+      theme(colors.neon.pink), 
+      theme(colors.neon.purple)
+    );
+    filter: blur(10px);
+    z-index: -1;
+  }
+
+  .neon-glow:hover::before {
+    @apply opacity-30;
+  }
+
+  .skewed-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 2rem;
+    transform: perspective(1000px) rotateX(5deg);
+  }
+
+  .skewed-grid > * {
+    transform: rotateX(-5deg);
+  }
+
+  .panel-slot {
+    @apply relative overflow-hidden transition-all duration-300;
+    @apply hover:shadow-lg hover:shadow-neon-cyan/30;
+    @apply border-2 border-dashed border-dark-400 hover:border-neon-cyan/50;
+  }
+
+  .loading-spinner {
+    @apply animate-spin rounded-full border-4 border-dark-300;
+    @apply border-t-neon-cyan border-r-neon-pink;
+  }
+}
+
+@layer utilities {
+  .text-glow {
+    text-shadow: 0 0 10px currentColor;
+  }
+
+  .bg-energy {
+    background: radial-gradient(circle at center, 
+      rgba(0, 255, 255, 0.1) 0%, 
+      rgba(255, 0, 255, 0.05) 50%, 
+      transparent 100%
+    );
+  }
+
+  .clip-hexagon {
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  }
+
+  .clip-diamond {
+    clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+  }
+
+  .clip-triangle {
+    clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+  }
+}

@@ -1,0 +1,32 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Comics images - users can upload to their own comic folders
+    match /comics/{comicId}/{allPaths=**} {
+      // Allow read for published comics
+      allow read: if firestore.get(/databases/(default)/documents/comics/$(comicId)).data.published == true;
+      
+      // Allow write only for comic creators
+      allow write: if request.auth != null 
+        && request.auth.uid == firestore.get(/databases/(default)/documents/comics/$(comicId)).data.creatorId
+        && request.resource.size < 10 * 1024 * 1024 // 10MB limit
+        && request.resource.contentType.matches('image/.*');
+    }
+    
+    // User profile images
+    match /profiles/{userId}/{allPaths=**} {
+      allow read: if true; // Public profile images
+      allow write: if request.auth != null 
+        && request.auth.uid == userId
+        && request.resource.size < 5 * 1024 * 1024 // 5MB limit
+        && request.resource.contentType.matches('image/.*');
+    }
+    
+    // Template thumbnails - read-only
+    match /templates/{allPaths=**} {
+      allow read: if true;
+      allow write: if false; // Only admins
+    }
+  }
+}
