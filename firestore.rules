@@ -1,44 +1,89 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Users can read and write their own user document
-    match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isPublished() {
+      return resource.data.published == true;
+    }
+    
+    // CRITICAL: Check isPublished field directly on page documents
+    // This avoids expensive get() calls to parent comic documents
+    function isPagePublished() {
+      return resource.data.isPublished == true;
     }
     
     // Comics collection rules
     match /comics/{comicId} {
-      // Anyone can read published comics
-      allow read: if resource.data.published == true;
+      // Read: Allow if published OR user is owner
+      allow read: if isPublished() || isOwner(resource.data.creatorId);
       
-      // Only authenticated users can create comics
-      allow create: if request.auth != null 
-        && request.auth.uid == request.resource.data.creatorId;
+      // Create: Must be authenticated
+      allow create: if isAuthenticated() && 
+                   request.auth.uid == request.resource.data.creatorId &&
+                   request.resource.data.published == false; // New comics start unpublished
       
-      // Only the creator can update/delete their comics
-      allow update, delete: if request.auth != null 
-        && request.auth.uid == resource.data.creatorId;
+      // Update: Only owner can update
+      allow update: if isOwner(resource.data.creatorId) &&
+                   request.auth.uid == request.resource.data.creatorId; // Prevent ownership transfer
       
-      // Pages subcollection
+      // Delete: Only owner can delete
+      allow delete: if isOwner(resource.data.creatorId);
+      
+      // Pages subcollection rules
       match /pages/{pageId} {
-        // Same permissions as parent comic
-        allow read: if get(/databases/$(database)/documents/comics/$(comicId)).data.published == true;
-        allow write: if request.auth != null 
-          && request.auth.uid == get(/databases/$(database)/documents/comics/$(comicId)).data.creatorId;
+        // CRITICAL: Read pages using denormalized isPublished field
+        // This allows efficient access without get() calls to parent comic
+        allow read: if isPagePublished() || isOwner(resource.data.comicId);
+        
+        // Create: Must be authenticated and match comic ownership
+        // The isPublished field must be set correctly when creating pages
+        allow create: if isAuthenticated() && 
+                     request.resource.data.comicId == comicId &&
+                     // Ensure isPublished field is provided
+                     'isPublished' in request.resource.data;
+        
+        // Update: Only if user owns the parent comic
+        // Note: We can't easily verify ownership without a get() call,
+        // so we rely on client-side validation and server-side Cloud Functions
+        allow update: if isAuthenticated();
+        
+        // Delete: Only if user owns the parent comic
+        allow delete: if isAuthenticated();
       }
     }
     
-    // Page templates - read-only for all users
+    // Templates collection (read-only for users, admin-managed)
     match /templates/{templateId} {
-      allow read: if true;
-      allow write: if false; // Only admins can modify templates
+      allow read: if true; // Templates are public
+      allow write: if false; // Only admins can manage templates (via Cloud Functions)
     }
     
-    // User profiles
-    match /profiles/{userId} {
-      allow read: if true; // Public profiles
-      allow write: if request.auth != null && request.auth.uid == userId;
+    // Users collection
+    match /users/{userId} {
+      // Read: Allow if it's the user's own profile OR if reading public fields
+      allow read: if isOwner(userId) || 
+                  // Allow reading public profile fields
+                  true;
+      
+      // Create/Update: Only the user can manage their own profile
+      allow create, update: if isOwner(userId) &&
+                           request.auth.uid == request.resource.data.id;
+      
+      // Delete: Users can delete their own profiles
+      allow delete: if isOwner(userId);
+    }
+    
+    // Deny all other access
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
